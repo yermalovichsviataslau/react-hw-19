@@ -1,16 +1,50 @@
-# React + Vite
+# ответы 
+# [API]: (https://todo-redev.onrender.com/docs#/)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# как устроен Axios instance
+  надо его создать и настроить сначала перехват до отправки, зпрос в сеть, перехват после ответа 
 
-Currently, two official plugins are available:
+# зачем нужны interceptors;
+он нужен для перехватки запроса при отправке и при получения до получения данных там можно над ниме колдовать 
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+# примеры GET, POST, PUT и DELETE запросов из проекта.
+getTodos: async function () {
+    try {
+      const response = await todosApi.get("/todos");
+      return response.data;
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
-## React Compiler
+  createItem: async function (title) {
+    try {
+      const response = await todosApi.post("/todos", {
+        title: title,
+      });
+      return response;
+    } catch (error) {
+      console.error("Ошибка при создании задачи:", error);
+    }
+  }
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+  updateItem: async function (id, title) {
+    try {
+      const response = await todosApi.patch(`/todos/${id}`, {
+        title: title,
+      });
+      return response;
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+  deleteItem: async function (id) {
+    try {
+      const response = await todosApi.delete(`/todos/${id}`);
+      console.log(response);
+      return response;
+    } catch (error) {
+      console.error(error);
+    }
+  }
