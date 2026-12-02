@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const todosApi = axios.create({
-  baseURL: "https://todo-redev.onrender.com/api",
+  baseURL: import.meta.env.VITE_API_URL,
   timeout: 10000,
 });
 

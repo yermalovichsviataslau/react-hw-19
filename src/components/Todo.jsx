@@ -7,10 +7,12 @@ function Todo() {
   const [val, setValue] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [empty] = useState("нету данных нужно добавить");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editId, setEditId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     todosService
@@ -29,9 +31,19 @@ function Todo() {
 
   const addTodo = async (e) => {
     e.preventDefault();
-    const response = await todosService.createItem(val);
-    setData((prev) => [...prev, response.data]);
-    setValue("");
+    const trimmed = val.trim();
+
+    if (!trimmed || isSubmitting) return;
+
+    try {
+      const response = await todosService.createItem(trimmed);
+      setData((prev) => [...prev, response.data]);
+      setValue("");
+    } catch (err) {
+      setError(err.message || "Не удалось создать задачу");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const deleteItem = async (id) => {
@@ -79,11 +91,14 @@ function Todo() {
             onChange={(e) => setValue(e.target.value)}
           />
         </label>
-        <button type="submit">add</button>
+        <button type="submit" disabled={isSubmitting || !val.trim()}>
+          {isSubmitting ? "Отправка..." : "add"}
+        </button>
       </form>
 
       {loading && <p>Загрузка задач...</p>}
       {error && <p>Ошибка: {error}</p>}
+      {!loading && !error && data.length === 0 && empty}
 
       {!loading &&
         !error &&
@@ -176,6 +191,7 @@ function Todo() {
               <button
                 type="button"
                 onClick={saveTask}
+                disabled={isSubmitting || !editTitle.trim()}
                 style={{
                   borderRadius: "8px",
                   border: "none",
@@ -187,7 +203,7 @@ function Todo() {
                   color: "#ffffff",
                 }}
               >
-                сохранить
+                {isSubmitting ? "Отправка..." : "сохранить"}
               </button>
 
               <button
