@@ -1,104 +1,133 @@
-import { useEffect, useState } from "react";
 import todosService from "../api/todosService";
 import { Link } from "react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+const fetchTodo = async () => {
+  const response = await todosService.getTodos();
+  return response.data;
+};
 
 function Todo() {
-  const [data, setData] = useState([]);
-  const [val, setValue] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [value, setValue] = useState('')
+  const [editId, setEditId] = useState()
+  const [editTitle, setEditTitle] = useState()
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editId, setEditId] = useState(null);
-  const [editTitle, setEditTitle] = useState("");
 
-  useEffect(() => {
-    todosService
-      .getTodos()
-      .then((response) => {
-        setData(response.data);
-        setError(null);
-      })
-      .catch((err) => {
-        setError(err.message || "Не удалось загрузить задачи");
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["Todo"],
+    queryFn: fetchTodo,
+  });
 
-  const addTodo = async (e) => {
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => todosService.deleteItem(id),
+    onSuccess: (response, id) => {
+      queryClient.setQueryData(["Todo"], (prev = []) =>
+        prev.filter((item) => item.id !== id),
+      );
+      alert(`удалили задачу по ${id} ответ ${response.status}`);
+    },
+  });
+
+  const deleteTask = async (id) => {
+    deleteMutation.mutate(id);
+  };
+
+  const addMutation = useMutation({
+    mutationFn: (title) => todosService.createItem(title),
+    onSuccess: (response) =>{
+      queryClient.setQueryData(['Todo'], (prev = []) =>[...prev, response.data])
+      setValue('')
+    }
+
+  })
+
+  const addTodo = (e) =>{
     e.preventDefault();
-    const response = await todosService.createItem(val);
-    setData((prev) => [...prev, response.data]);
-    setValue("");
-  };
+    const trimmed = value.trim() 
+    if(!trimmed || addMutation.isPending) return;
 
-  const deleteItem = async (id) => {
-    const response = await todosService.deleteItem(id);
-    setData((prev) => prev.filter((item) => item.id !== id));
-    alert(`удалили задачу по ${id} ответ ${response.status}`);
-  };
+    addMutation.mutate(trimmed)
+  }
 
-  const editTask = (id, title) => {
-    setEditId(id);
-    setEditTitle(title);
-    setIsModalOpen(true);
-  };
+  const updateMutation = useMutation({
+    mutationFn: ({ id, title }) => todosService.updateItem(id, title),
+    onSuccess: (response, { id, title }) => {
+      const updatedTitle = response?.data?.title ?? title;
 
-  const saveTask = async () => {
-    if (!editTitle.trim() || editId === null) return;
-    const response = await todosService.updateItem(editId, editTitle);
-    const updatedTitle = response?.data?.title ?? editTitle;
+      queryClient.setQueryData(["Todo"], (prev = []) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, title: updatedTitle } : item,
+        ),
+      );
+      closeOpen();
+    },
+    onError: (err) => {
+      alert(err.message || "Не удалось обновить задачу");
+    },
+  });
 
-    setData((prev) =>
-      prev.map((item) =>
-        item.id === editId ? { ...item, title: updatedTitle } : item,
-      ),
-    );
+  const editTask = (id, title)=>{
+    setEditId(id)
+    setEditTitle(title)
+    setIsModalOpen(true)
+  }
 
-    closeOpen();
+  const saveTask = () => {
+    const trimmed = editTitle.trim();
+    if (!trimmed || editId === null || updateMutation.isPending) return;
+
+    updateMutation.mutate({ id: editId, title: trimmed });
   };
 
   const closeOpen = () => {
     setIsModalOpen(false);
     setEditId(null);
     setEditTitle("");
-  };
+  }
+  
+
+
+  if (isLoading) return <p>Загрузка...</p>;
+  if (isError) return <p>{error.message}</p>;
 
   return (
     <>
-      <h1>todo</h1>
+      <h1>Todo</h1>
+
       <form onSubmit={addTodo}>
         <label htmlFor="createItem">
           создать новую задачу:
           <input
             id="createItem"
             type="text"
-            value={val}
+            value={value}
             onChange={(e) => setValue(e.target.value)}
           />
         </label>
-        <button type="submit">add</button>
+        <button type="submit" disabled={addMutation.isPending || !value.trim()}>
+          {addMutation.isPending ? "Отправка..." : "add"}
+        </button>
       </form>
 
-      {loading && <p>Загрузка задач...</p>}
-      {error && <p>Ошибка: {error}</p>}
-
-      {!loading &&
-        !error &&
-        data.map((item) => {
-          return (
-            <div key={item.id}>
-              <p>{item.title}</p>
-              <button onClick={() => editTask(item.id, item.title)}>
-                edit task
-              </button>
-              <button onClick={() => deleteItem(item.id)}>delete task</button>
-              <Link to={`/todo/${item.id}`}>info</Link>
-            </div>
-          );
-        })}
+      {data.map((task) => (
+        <p key={task.id}>
+          <p>{task.title}</p>
+          <button onClick={() => editTask(task.id, task.title)}>
+            edit task
+          </button>
+          <button
+            onClick={() => deleteTask(task.id)}
+            disabled={deleteMutation.isPending}
+          >
+            delete task
+          </button>
+          <Link to={`/todo/${task.id}`}>info</Link>
+        </p>
+      ))}
 
       {isModalOpen && (
         <div
@@ -176,6 +205,7 @@ function Todo() {
               <button
                 type="button"
                 onClick={saveTask}
+                disabled={updateMutation.isPending || !editTitle.trim()}
                 style={{
                   borderRadius: "8px",
                   border: "none",
@@ -187,7 +217,7 @@ function Todo() {
                   color: "#ffffff",
                 }}
               >
-                сохранить
+                {updateMutation.isPending ? "Отправка..." : "сохранить"}
               </button>
 
               <button
